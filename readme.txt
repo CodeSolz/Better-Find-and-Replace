@@ -4,7 +4,7 @@ Tags: search replace, search replace database, search and replace, update databa
 Donate link: https://codesolz.net/our-products/wordpress-plugin/real-time-auto-find-and-replace/?utm_source=wordpress.org&utm_medium=README_DONATE_BTN
 Requires at least: 5.2
 Tested up to: 7.1
-Stable tag: 2.0.2
+Stable tag: 2.0.3
 License: GPL-3.0+
 License URI: http://www.gnu.org/licenses
 
@@ -203,13 +203,17 @@ code block in find field*
 
 == Changelog ==
 
+= Version: 2.0.3 ( December 09, 2026 ) =
+* **Fix:** On multisite, running Replace in Database on a subsite could overwrite content on the main site. It now only changes the site you run it on.
+* **Fix:** The dry-run preview now highlights and counts replacement text that contains "|", "{" or "}" correctly. The changes saved to the database were always correct; only the preview was wrong.
+* **Fix:** Whole-word search for text containing "#" now works on PHP 7.2.
+* **Dev:** New multisite integration tests and dry-run preview regression tests.
+
 = Version: 2.0.2 ( November 19, 2026 ) =
 * **New:** AI assistants and other tools that use the WordPress Abilities API can list, read, create, update and delete replacement rules. They go through the same permission checks and validation as the admin screens, and every change returns the previous version of the rule.
 * **Fix:** A fatal error when admin notices were shown outside a normal admin screen, such as inside a page builder editor or from WP-CLI.
-* **Update:** The About Us page now features two new CodeSolz plugins: Aisleza – 3D Virtual Store for WooCommerce and PressHelm AI Site Developer.
 
 = 2.0.1 =
-
 * Updated compatibility with the latest WordPress version.
 * Improved site health and broken link detection.
 * Enhanced AI-powered URL replacement suggestions.

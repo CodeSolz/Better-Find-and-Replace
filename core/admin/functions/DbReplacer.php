@@ -178,6 +178,10 @@ class DbReplacer {
 		$find           = $this->format_find( $find );
 		$whereToReplace = $userInput['where_to_replace'];
 
+		// Table names below are always the CURRENT site's ($wpdb->posts etc.),
+		// never $wpdb->base_prefix . 'posts': on a multisite subsite the latter
+		// is the main site's table, and writing a subsite row back to it by
+		// primary key overwrote an unrelated main-site row.
 		global $wpdb;
 		$i           = 0;
 		$replaceType = '';
@@ -187,29 +191,29 @@ class DbReplacer {
 			$tables      = isset( $user_query['db_tables'] ) ? $user_query['db_tables'] : '';
 			$replaceType = 'text';
 
-			if ( ! empty( $tables ) && in_array( $wpdb->base_prefix . 'posts', $tables ) &&
+			if ( ! empty( $tables ) && in_array( $wpdb->posts, $tables ) &&
 					( ! isset( $userInput['large_table'] ) || empty( $userInput['large_table'] ) )
 				) {
 				$i += $this->tbl_post( $find, $replace );
-				if ( ( $key = array_search( $wpdb->base_prefix . 'posts', $tables ) ) !== false ) {
+				if ( ( $key = array_search( $wpdb->posts, $tables ) ) !== false ) {
 					unset( $tables[ $key ] );
 				}
 			}
 
-			if ( ! empty( $tables ) && in_array( $wpdb->base_prefix . 'postmeta', $tables ) &&
+			if ( ! empty( $tables ) && in_array( $wpdb->postmeta, $tables ) &&
 				( ! isset( $userInput['large_table'] ) || empty( $userInput['large_table'] ) )
 			) {
 				$i += $this->tbl_postmeta( $find, $replace );
-				if ( ( $key = array_search( $wpdb->base_prefix . 'postmeta', $tables ) ) !== false ) {
+				if ( ( $key = array_search( $wpdb->postmeta, $tables ) ) !== false ) {
 					unset( $tables[ $key ] );
 				}
 			}
 
-			if ( ! empty( $tables ) && in_array( $wpdb->base_prefix . 'options', $tables ) &&
+			if ( ! empty( $tables ) && in_array( $wpdb->options, $tables ) &&
 				( ! isset( $userInput['large_table'] ) || empty( $userInput['large_table'] ) )
 			) {
 				$i += $this->tbl_options( $find, $replace );
-				if ( ( $key = array_search( $wpdb->base_prefix . 'options', $tables ) ) !== false ) {
+				if ( ( $key = array_search( $wpdb->options, $tables ) ) !== false ) {
 					unset( $tables[ $key ] );
 				}
 			}
@@ -219,12 +223,12 @@ class DbReplacer {
 			// docs/new-update for the reasoning.
 			$large_table_skip = ! empty( $userInput['large_table'] );
 
-			$i += $this->replace_core_table( $tables, $wpdb->base_prefix . 'comments', array( $this, 'tbl_comments' ), $find, $replace, $large_table_skip );
-			$i += $this->replace_core_table( $tables, $wpdb->base_prefix . 'commentmeta', array( $this, 'tbl_commentmeta' ), $find, $replace, $large_table_skip );
-			$i += $this->replace_core_table( $tables, $wpdb->base_prefix . 'terms', array( $this, 'tbl_terms' ), $find, $replace, $large_table_skip );
-			$i += $this->replace_core_table( $tables, $wpdb->base_prefix . 'termmeta', array( $this, 'tbl_termmeta' ), $find, $replace, $large_table_skip );
-			$i += $this->replace_core_table( $tables, $wpdb->base_prefix . 'term_taxonomy', array( $this, 'tbl_term_taxonomy' ), $find, $replace, $large_table_skip );
-			$i += $this->replace_core_table( $tables, $wpdb->base_prefix . 'links', array( $this, 'tbl_links' ), $find, $replace, $large_table_skip );
+			$i += $this->replace_core_table( $tables, $wpdb->comments, array( $this, 'tbl_comments' ), $find, $replace, $large_table_skip );
+			$i += $this->replace_core_table( $tables, $wpdb->commentmeta, array( $this, 'tbl_commentmeta' ), $find, $replace, $large_table_skip );
+			$i += $this->replace_core_table( $tables, $wpdb->terms, array( $this, 'tbl_terms' ), $find, $replace, $large_table_skip );
+			$i += $this->replace_core_table( $tables, $wpdb->termmeta, array( $this, 'tbl_termmeta' ), $find, $replace, $large_table_skip );
+			$i += $this->replace_core_table( $tables, $wpdb->term_taxonomy, array( $this, 'tbl_term_taxonomy' ), $find, $replace, $large_table_skip );
+			$i += $this->replace_core_table( $tables, $wpdb->links, array( $this, 'tbl_links' ), $find, $replace, $large_table_skip );
 
 			// pre_print( $this->settings );
 
@@ -420,7 +424,7 @@ class DbReplacer {
 					$is_replaced = $this->bfrReplaceVariants(
 						$variants,
 						$item->post_title,
-						$wpdb->base_prefix . 'posts',
+						$wpdb->posts,
 						$item->ID, // row id
 						'ID', // primary key
 						'post_title',
@@ -438,7 +442,7 @@ class DbReplacer {
 					$is_replaced = $this->bfrReplaceVariants(
 						$variants,
 						$item->post_content,
-						$wpdb->base_prefix . 'posts',
+						$wpdb->posts,
 						$item->ID,
 						'ID', // primary key
 						'post_content',
@@ -456,7 +460,7 @@ class DbReplacer {
 					$is_replaced = $this->bfrReplaceVariants(
 						$variants,
 						$item->post_excerpt,
-						$wpdb->base_prefix . 'posts',
+						$wpdb->posts,
 						$item->ID,
 						'ID', // primary key
 						'post_excerpt',
@@ -510,7 +514,7 @@ class DbReplacer {
 				$is_replaced = $this->bfrReplaceVariants(
 					$row_variants,
 					$item->meta_value,
-					$wpdb->base_prefix . 'postmeta',
+					$wpdb->postmeta,
 					$item->meta_id,
 					'meta_id', // primary key
 					'meta_value',
@@ -525,7 +529,7 @@ class DbReplacer {
 				$is_replaced = $this->bfrReplaceVariants(
 					$row_variants,
 					$item->meta_key,
-					$wpdb->base_prefix . 'postmeta',
+					$wpdb->postmeta,
 					$item->meta_id,
 					'meta_id', // primary key
 					'meta_key',
@@ -598,7 +602,7 @@ class DbReplacer {
 				$is_replaced = $this->bfrReplaceVariants(
 					$variants,
 					$item->option_value,
-					$wpdb->base_prefix . 'options',
+					$wpdb->options,
 					$item->option_id,
 					'option_id', // primary key
 					'option_value',
@@ -612,7 +616,7 @@ class DbReplacer {
 				$is_replaced = $this->bfrReplaceVariants(
 					$variants,
 					$item->option_name,
-					$wpdb->base_prefix . 'options',
+					$wpdb->options,
 					$item->option_id,
 					'option_id', // primary key
 					'option_name',
@@ -692,7 +696,7 @@ class DbReplacer {
 					$is_replaced = $this->bfrReplaceVariants(
 						$variants,
 						$item->$column,
-						$wpdb->base_prefix . 'comments',
+						$wpdb->comments,
 						$item->comment_ID,
 						'comment_ID',
 						$column,
@@ -736,7 +740,7 @@ class DbReplacer {
 				$is_replaced = $this->bfrReplaceVariants(
 					$variants,
 					$item->meta_value,
-					$wpdb->base_prefix . 'commentmeta',
+					$wpdb->commentmeta,
 					$item->meta_id,
 					'meta_id',
 					'meta_value',
@@ -749,7 +753,7 @@ class DbReplacer {
 				$is_replaced = $this->bfrReplaceVariants(
 					$variants,
 					$item->meta_key,
-					$wpdb->base_prefix . 'commentmeta',
+					$wpdb->commentmeta,
 					$item->meta_id,
 					'meta_id',
 					'meta_key',
@@ -794,7 +798,7 @@ class DbReplacer {
 					$is_replaced = $this->bfrReplaceVariants(
 						$variants,
 						$item->$column,
-						$wpdb->base_prefix . 'terms',
+						$wpdb->terms,
 						$item->term_id,
 						'term_id',
 						$column,
@@ -838,7 +842,7 @@ class DbReplacer {
 				$is_replaced = $this->bfrReplaceVariants(
 					$variants,
 					$item->meta_value,
-					$wpdb->base_prefix . 'termmeta',
+					$wpdb->termmeta,
 					$item->meta_id,
 					'meta_id',
 					'meta_value',
@@ -851,7 +855,7 @@ class DbReplacer {
 				$is_replaced = $this->bfrReplaceVariants(
 					$variants,
 					$item->meta_key,
-					$wpdb->base_prefix . 'termmeta',
+					$wpdb->termmeta,
 					$item->meta_id,
 					'meta_id',
 					'meta_key',
@@ -894,7 +898,7 @@ class DbReplacer {
 				$is_replaced = $this->bfrReplaceVariants(
 					$variants,
 					$item->description,
-					$wpdb->base_prefix . 'term_taxonomy',
+					$wpdb->term_taxonomy,
 					$item->term_taxonomy_id,
 					'term_taxonomy_id',
 					'description',
@@ -945,7 +949,7 @@ class DbReplacer {
 					$is_replaced = $this->bfrReplaceVariants(
 						$variants,
 						$item->$column,
-						$wpdb->base_prefix . 'links',
+						$wpdb->links,
 						$item->link_id,
 						'link_id',
 						$column,
@@ -1060,7 +1064,7 @@ class DbReplacer {
 				$is_replaced_guid = $this->bfrReplaceVariants(
 					$variants,
 					$item->guid,
-					$wpdb->base_prefix . 'posts',
+					$wpdb->posts,
 					$item->ID,
 					'ID',
 					'guid',
@@ -1076,7 +1080,7 @@ class DbReplacer {
 				$is_replaced_name = $this->bfrReplaceVariants(
 					$variants,
 					$item->post_name,
-					$wpdb->base_prefix . 'posts',
+					$wpdb->posts,
 					$item->ID,
 					'ID',
 					'post_name',
@@ -1428,7 +1432,7 @@ class DbReplacer {
 				$find = \preg_filter( '#^(.*?)$#', $pregCase, $args['find'] );
 			} else {
 				$find = $this->bfarApplySpcialCharsFlag( $args['find'] );
-				$find = '#(' . \preg_quote( $find ) . ')#';
+				$find = '#(' . \preg_quote( $find, '#' ) . ')#';
 				if ( true === $args['isCaseInsensitive'] ) {
 					$find .= 'i';
 				}
@@ -1447,7 +1451,10 @@ class DbReplacer {
 			}
 			$replace = \preg_filter( '#^(.*?)$#', $pregCase, $args['replace'] );
 		} else {
-			$replace = '#(' . $args['replace'] . ')#';
+			// Quote the replacement: it is literal text, not a pattern. Unquoted,
+			// "Home | About" became an alternation and "x{2}" a quantifier, so the
+			// preview mis-highlighted and miscounted the inserted text.
+			$replace = '#(' . \preg_quote( (string) $args['replace'], '#' ) . ')#';
 
 			if ( true === $args['isCaseInsensitive'] ) {
 				$replace .= 'i';
@@ -1475,7 +1482,9 @@ class DbReplacer {
 	 * @return void
 	 */
 	private function formatFindWholeWord( $find, $isCaseInsensitive = false ) {
-		$find = \preg_quote( $find );
+		// '#' is the delimiter used below and by the pro filter; preg_quote()
+		// only escapes it by default from PHP 7.3, and 7.2 is still supported.
+		$find = \preg_quote( $find, '#' );
 		if ( \has_filter( 'bfrp_format_find_whole_word' ) ) {
 			return apply_filters( 'bfrp_format_find_whole_word', $this->settings, $isCaseInsensitive, $find );
 		}
