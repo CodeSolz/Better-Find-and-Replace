@@ -1,3 +1,10 @@
+### Version: 2.0.4 ( December 13, 2026 ) ###
+* **Fix:** A Multibyte rule with an empty or mistyped Website Charset could make every page of your site show a fatal error on PHP 8. An empty charset now uses your site's own charset, and an unsupported one is rejected with a clear message when you save the rule (in the admin screen and through the Abilities API).
+* **Fix:** If one replacement rule fails on a page (for example, a very complex regular expression), that rule is now skipped instead of leaving the page blank, and the rest of your rules still run.
+* **Fix:** A fatal error on sites where the Administrator role has been removed or renamed.
+* **Update:** Faster front end: pages are no longer buffered when you have no replacement rules, and rules are loaded once per page instead of once for every post or comment on it.
+* **Dev:** New regression tests for the real-time replacement engine; the code-insert permission test now also passes on multisite.
+
 ### Version: 2.0.3 ( December 09, 2026 ) ###
 * **Fix:** On multisite, running Replace in Database on a subsite could overwrite content on the main site. It now only changes the site you run it on.
 * **Fix:** The dry-run preview now highlights and counts replacement text that contains "|", "{" or "}" correctly. The changes saved to the database were always correct; only the preview was wrong.

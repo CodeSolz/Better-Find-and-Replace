@@ -20,6 +20,28 @@ class Masking {
 	private static $bypassID = '$buffer = ';
 
 	/**
+	 * Rules already read in this request, by final SQL. Front-end page views
+	 * only: Pro filters the_content and comment_text with get_rules(), which
+	 * was one query per post on an archive and one per comment on a thread.
+	 *
+	 * @var array<string, array|false>
+	 */
+	private static $rules_memo = array();
+
+	/** Forget rules read earlier in this request (call after any rule write). */
+	public static function flush_rules_cache() {
+		self::$rules_memo = array();
+	}
+
+	/** Is this a plain front-end page view, where the rules cannot change mid-request? */
+	private static function rules_cacheable() {
+		return ! is_admin()
+			&& ! ( function_exists( 'wp_doing_cron' ) && wp_doing_cron() )
+			&& ! ( defined( 'REST_REQUEST' ) && REST_REQUEST )
+			&& ! ( defined( 'WP_CLI' ) && WP_CLI );
+	}
+
+	/**
 	 * Add Masking Rules
 	 *
 	 * @param [type] $user_query
@@ -44,6 +66,21 @@ class Masking {
 		$type          = isset( $user_query['type'] ) ? $user_query['type'] : '';
 		$replace_where = isset( $user_query['where_to_replace'] ) ? $user_query['where_to_replace'] : '';
 		$delay_time    = isset( $user_query['delay'] ) ? (float) $user_query['delay'] : '';
+
+		if ( 'multiByte' === $type ) {
+			$charset = self::normalize_charset( isset( $user_query['html_charset'] ) ? $user_query['html_charset'] : '' );
+			if ( '' === $charset ) {
+				return wp_send_json(
+					array(
+						'status' => false,
+						'title'  => __( 'Invalid rule', 'real-time-auto-find-and-replace' ),
+						/* translators: %s: the charset the user typed */
+						'text'   => sprintf( __( 'The website charset "%s" is not supported. Use the charset your site is set to, e.g. UTF-8.', 'real-time-auto-find-and-replace' ), esc_html( (string) ( isset( $user_query['html_charset'] ) ? $user_query['html_charset'] : '' ) ) ),
+					)
+				);
+			}
+			$user_query['html_charset'] = $charset;
+		}
 
 		$validation = self::validate_rule( $find, $type );
 		if ( true !== $validation ) {
@@ -128,10 +165,78 @@ class Masking {
 			$isExists = $wpdb->insert_id;
 		}
 
+		self::flush_rules_cache();
+
 		// add action
 		do_action( 'bfrp_save_masking_rule', $isExists, $user_query );
 
 		return $msg;
+	}
+
+	/**
+	 * The encoding name mb_regex_encoding() accepts for this charset, or ''.
+	 *
+	 * An empty value means "the site's charset" (blog_charset, normally UTF-8),
+	 * which is what the field asks for. Anything mb_regex_encoding() rejects
+	 * returns '' - on PHP 8 it throws a ValueError, which inside the front-end
+	 * output buffer was a fatal error on every page.
+	 *
+	 * @param mixed $charset
+	 * @return string
+	 */
+	public static function normalize_charset( $charset ) {
+		if ( ! function_exists( 'mb_regex_encoding' ) ) {
+			return '';
+		}
+		$charset = is_string( $charset ) ? trim( $charset ) : '';
+		if ( '' === $charset ) {
+			$charset = function_exists( 'get_bloginfo' ) ? (string) get_bloginfo( 'charset' ) : '';
+			$charset = '' === $charset ? 'UTF-8' : $charset;
+		}
+
+		$previous = mb_regex_encoding();
+		try {
+			$ok = @mb_regex_encoding( $charset );
+		} catch ( \Throwable $e ) {
+			$ok = false;
+		}
+		mb_regex_encoding( $previous );
+
+		return $ok ? $charset : '';
+	}
+
+	/**
+	 * Multibyte (mbregex) replace that cannot take the page down.
+	 *
+	 * Returns $buffer unchanged when the charset is unusable or the pattern
+	 * fails, and restores the process-wide regex encoding afterwards so other
+	 * plugins' mb_ereg_* calls are not affected.
+	 *
+	 * @param string $find    mbregex pattern.
+	 * @param string $replace Replacement.
+	 * @param string $buffer  Subject.
+	 * @param string $charset Encoding saved with the rule.
+	 * @return string
+	 */
+	public static function mb_replace( $find, $replace, $buffer, $charset ) {
+		if ( ! is_string( $buffer ) || ! is_string( $find ) || '' === $find || ! function_exists( 'mb_ereg_replace' ) ) {
+			return $buffer;
+		}
+		$charset = self::normalize_charset( $charset );
+		if ( '' === $charset ) {
+			return $buffer;
+		}
+
+		$previous = mb_regex_encoding();
+		try {
+			mb_regex_encoding( $charset );
+			$out = @\mb_ereg_replace( $find, (string) $replace, $buffer );
+		} catch ( \Throwable $e ) {
+			$out = false;
+		}
+		mb_regex_encoding( $previous );
+
+		return is_string( $out ) ? $out : $buffer;
 	}
 
 	/** Returns true on success or an error message string. */
@@ -242,12 +347,18 @@ class Masking {
 			$sql = false === $fsql ? $sql : $fsql;
 		}
 
+		$cacheable = self::rules_cacheable() && is_string( $sql );
+		if ( $cacheable && array_key_exists( $sql, self::$rules_memo ) ) {
+			return self::$rules_memo[ $sql ];
+		}
+
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		$get_rules = $wpdb->get_results( $sql );
+		$result    = $get_rules ? $get_rules : false;
 
-		if ( $get_rules ) {
-			return $get_rules;
+		if ( $cacheable ) {
+			self::$rules_memo[ $sql ] = $result;
 		}
-		return false;
+		return $result;
 	}
 }

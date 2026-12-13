@@ -268,6 +268,7 @@ class AllMaskingRulesList extends \WP_List_Table {
 					if ( $log_ids ) {
 						foreach ( $log_ids as $log ) {
 							$wpdb->delete( "{$wpdb->prefix}rtafar_rules", array( 'id' => $log ) );
+							Masking::flush_rules_cache();
 						}
 					}
 					$this->success_admin_notice();

@@ -66,7 +66,10 @@ class RTAFAR_WP_Hooks {
 		$replace_rules = Masking::get_rules( 'all' );
 		$has_pro       = ProActions::hasPro();
 
-		// pre_print( $replace_rules );
+		// Nothing to replace: don't buffer the page at all.
+		if ( empty( $replace_rules ) ) {
+			return;
+		}
 
 		return ob_start(
 			function ( $buffer ) use ( $replace_rules, $has_pro ) {
@@ -123,16 +126,49 @@ class RTAFAR_WP_Hooks {
 	 * @return void
 	 */
 	private function get_filtered_content( $buffer, $replace_rules, $has_pro ) {
-		if ( $replace_rules && $has_pro ) {
-			foreach ( $replace_rules as $item ) {
-				$buffer = apply_filters( 'bfrp_render_real_time_rules', $item, $buffer );
-			}
-		} elseif ( $replace_rules ) {
-			foreach ( $replace_rules as $item ) {
-				$buffer = $this->replace( $item, $buffer );
-			}
+		if ( ! is_string( $buffer ) || '' === $buffer || empty( $replace_rules ) ) {
+			return $buffer;
+		}
+
+		foreach ( $replace_rules as $item ) {
+			$buffer = $this->apply_rule_safely( $item, $buffer, $has_pro );
 		}
 		return $buffer;
+	}
+
+	/**
+	 * Apply one rule, and keep the page if the rule fails.
+	 *
+	 * This runs inside an output-buffer callback, where an uncaught exception
+	 * is a fatal error with the page already half-sent, and a null/false
+	 * return empties the page for every rule after it. One broken rule (a
+	 * mistyped charset, a regex that hits the backtrack limit, an invalid tag
+	 * name) must cost that rule, not the site.
+	 *
+	 * @param object $item    Rule row.
+	 * @param string $buffer  Page HTML so far.
+	 * @param bool   $has_pro Whether Pro renders the rule.
+	 * @return string
+	 */
+	private function apply_rule_safely( $item, $buffer, $has_pro ) {
+		try {
+			$out = $has_pro
+				? apply_filters( 'bfrp_render_real_time_rules', $item, $buffer )
+				: $this->replace( $item, $buffer );
+		} catch ( \Throwable $e ) {
+			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+				error_log(
+					sprintf(
+						'rtafar: real-time rule %d skipped: %s',
+						isset( $item->id ) ? (int) $item->id : 0,
+						$e->getMessage()
+					)
+				);
+			}
+			return $buffer;
+		}
+
+		return ( is_string( $out ) && ( '' !== $out || '' === $buffer ) ) ? $out : $buffer;
 	}
 
 
@@ -162,9 +198,7 @@ class RTAFAR_WP_Hooks {
 		} elseif ( $item->type == 'regexCustom' ) {
 			return self::safe_preg_replace( $find, $item->replace, $buffer, $rule_id );
 		} elseif ( $item->type == 'multiByte' ) {
-			\mb_regex_encoding( $item->html_charset );
-			$out = \mb_ereg_replace( $find, $item->replace, $buffer );
-			return ( false === $out || null === $out ) ? $buffer : $out;
+			return Masking::mb_replace( $find, $item->replace, $buffer, isset( $item->html_charset ) ? $item->html_charset : '' );
 		} else {
 			return \str_replace( $find, $item->replace, $buffer );
 		}
@@ -298,11 +332,18 @@ class RTAFAR_WP_Hooks {
 	 */
 	public function rtafar_role_caps() {
 		$role = \get_role( 'administrator' );
-		// $caps = RTAFAR_RegisterMenu::$nav_cap;
+		// Sites can delete or rename the administrator role; then there is no
+		// role to grant to, rather than a fatal error on every request.
+		if ( ! $role instanceof \WP_Role ) {
+			return;
+		}
 		$caps = Util::bfar_nav_cap();
-		if ( $caps ) {
+		if ( $caps && is_array( $caps ) ) {
 			foreach ( $caps as $cap ) {
-				$role->add_cap( $cap, true );
+				// add_cap() rewrites the roles option; skip caps already granted.
+				if ( is_string( $cap ) && '' !== $cap && ! $role->has_cap( $cap ) ) {
+					$role->add_cap( $cap, true );
+				}
 			}
 		}
 	}

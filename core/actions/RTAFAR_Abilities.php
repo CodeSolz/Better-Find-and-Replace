@@ -327,6 +327,13 @@ class RTAFAR_Abilities {
 		if ( true !== $valid ) {
 			return new \WP_Error( 'bfr_invalid_rule', $valid );
 		}
+		$charset = (string) ( $input['html_charset'] ?? '' );
+		if ( 'multiByte' === $type ) {
+			$charset = Masking::normalize_charset( $charset );
+			if ( '' === $charset ) {
+				return new \WP_Error( 'bfr_invalid_rule', __( 'That website charset is not supported. Use the charset your site is set to, e.g. UTF-8.', 'real-time-auto-find-and-replace' ) );
+			}
+		}
 		$table = $wpdb->prefix . 'rtafar_rules';
 		$id    = (int) ( $input['id'] ?? 0 );
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery -- the plugin's own table.
@@ -341,7 +348,7 @@ class RTAFAR_Abilities {
 			'replace'          => (string) ( $input['replace'] ?? '' ),
 			'type'             => $type,
 			'where_to_replace' => $where,
-			'html_charset'     => (string) ( $input['html_charset'] ?? '' ),
+			'html_charset'     => $charset,
 		);
 		// Like the admin form, a checkbox is sent only when it is on (the Pro add-on reads a present key as "on").
 		foreach ( array( 'case_insensitive', 'unicode_modifier', 'whole_word' ) as $flag ) {

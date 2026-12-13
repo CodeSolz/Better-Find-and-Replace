@@ -4,7 +4,7 @@ Tags: search replace, search replace database, search and replace, update databa
 Donate link: https://codesolz.net/our-products/wordpress-plugin/real-time-auto-find-and-replace/?utm_source=wordpress.org&utm_medium=README_DONATE_BTN
 Requires at least: 5.2
 Tested up to: 7.2
-Stable tag: 2.0.3
+Stable tag: 2.0.4
 License: GPL-3.0+
 License URI: http://www.gnu.org/licenses
 
@@ -202,6 +202,13 @@ code block in find field*
 11. Media replacer
 
 == Changelog ==
+
+= Version: 2.0.4 ( December 13, 2026 ) =
+* **Fix:** A Multibyte rule with an empty or mistyped Website Charset could make every page of your site show a fatal error on PHP 8. An empty charset now uses your site's own charset, and an unsupported one is rejected with a clear message when you save the rule (in the admin screen and through the Abilities API).
+* **Fix:** If one replacement rule fails on a page (for example, a very complex regular expression), that rule is now skipped instead of leaving the page blank, and the rest of your rules still run.
+* **Fix:** A fatal error on sites where the Administrator role has been removed or renamed.
+* **Update:** Faster front end: pages are no longer buffered when you have no replacement rules, and rules are loaded once per page instead of once for every post or comment on it.
+* **Dev:** New regression tests for the real-time replacement engine; the code-insert permission test now also passes on multisite.
 
 = Version: 2.0.3 ( December 09, 2026 ) =
 * **Fix:** On multisite, running Replace in Database on a subsite could overwrite content on the main site. It now only changes the site you run it on.

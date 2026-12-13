@@ -3,7 +3,7 @@
         'name' => 'tuhin18003/real-time-auto-find-and-replace',
         'pretty_version' => 'dev-master',
         'version' => 'dev-master',
-        'reference' => '145b45eb8343bca457e4de4338e2056237adaf38',
+        'reference' => 'b77ddb3fb09bea17fee1aebadd66db9587b32169',
         'type' => 'composer-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -13,7 +13,7 @@
         'tuhin18003/real-time-auto-find-and-replace' => array(
             'pretty_version' => 'dev-master',
             'version' => 'dev-master',
-            'reference' => '145b45eb8343bca457e4de4338e2056237adaf38',
+            'reference' => 'b77ddb3fb09bea17fee1aebadd66db9587b32169',
             'type' => 'composer-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
